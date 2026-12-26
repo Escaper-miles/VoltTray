@@ -1,0 +1,20 @@
+# Build outputs & release packages (published via GitHub Releases)
+dist/
+*.exe
+*.pdb
+*.zip
+*.rsp
+
+# IDE / Editor
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.log
+
+# Local diagnostics / temp
+selftest.txt
+diag_report.txt
+Thumbs.db
+Desktop.ini

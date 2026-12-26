@@ -1,0 +1,18 @@
+{
+  "Rules": [
+    {
+      "Name": "示例：自定义 2.4G 鼠标（将本文件复制到 %LOCALAPPDATA%\\VoltTray\\custom_usb_protocols.json 后生效）",
+      "Category": "Mouse",
+      "VendorIdHex": "1234",
+      "ProductIdHex": "5678",
+      "UsagePageHex": "FF00",
+      "Mode": "OutputInput",
+      "ReportLength": 65,
+      "RequestBytes": [0, 131, 0],
+      "ResponseBatteryIndex": 4,
+      "MaxRawValue": 100,
+      "ResponseChargingIndex": 5,
+      "ChargingMask": 1
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+name: Build and Self-Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compile VoltTray.exe (.NET Framework 4.8)
+        shell: pwsh
+        run: |
+          ./build.ps1
+
+      - name: Run Offline Self-Test
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD "dist\selftest.txt"
+          $p = Start-Process -FilePath ".\dist\VoltTray.exe" -ArgumentList "--self-test", "--out=$log" -Wait -PassThru
+          if (Test-Path $log) {
+            Get-Content $log -Encoding UTF8
+          }
+          if ($p.ExitCode -ne 0) {
+            throw "Self-test exited with code $($p.ExitCode)"
+          }
+
+      - name: Package Portable Release ZIP
+        shell: pwsh
+        run: |
+          ./package.ps1 -Version "dev"
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoltTray-win-x64
+          path: |
+            dist/release/VoltTray.exe
+            dist/release/VoltTray-vdev-win-x64.zip
+            dist/release/SHA256SUMS.txt
