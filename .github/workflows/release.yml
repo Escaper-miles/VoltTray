@@ -1,0 +1,85 @@
+name: Release Package
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g. 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve Version
+        id: ver
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push" -and "${{ github.ref_name }}".StartsWith("v")) {
+            $v = "${{ github.ref_name }}".Substring(1)
+          } else {
+            $v = "${{ inputs.version }}"
+          }
+          $v = $v.Trim().TrimStart('v')
+          if ([string]::IsNullOrWhiteSpace($v)) { $v = "1.0.0" }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=v$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Resolved version=$v tag=v$v"
+
+      - name: Build, Self-Test and Package Release Assets
+        shell: pwsh
+        run: |
+          ./package.ps1 -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Prepare Release Notes
+        shell: pwsh
+        run: |
+          $v = "${{ steps.ver.outputs.version }}"
+          $sha = (Get-Content "dist\release\SHA256SUMS.txt" -Raw).Trim()
+          $lines = @(
+            "## ⚡ VoltTray v$v",
+            "",
+            "纯本地离线、零外部依赖、单文件便携版的 Windows 10/11 系统托盘外设电量监控工具。",
+            "",
+            "### 核心特性",
+            "- **系统托盘动态数字徽章**：收纳在任务栏「显示隐藏的图标」一栏也能实时显示电量数字与状态色，悬停查看多设备摘要。",
+            "- **Windows 11 风格主面板 & 桌面悬浮小组件**：支持深色/浅色/跟随系统主题；主面板按住标题栏可自由拖动并记忆位置（双击复位到托盘角落），可一键开关桌面悬浮小组件。",
+            "- **可调节开机自启动**：设置面板或托盘右键一键切换静默托盘自启，无需管理员权限。",
+            "- **USB 2.0 / 2.4G 与蓝牙双通道监控**：支持蓝牙 PnP、BLE GATT (0x180F)、标准 USB HID Battery、Logitech HID++ 2.0、Razer USB/2.4G、Xbox (XInput)、PS DualSense/DualShock 4、SteelSeries 无线耳机，以及离线自定义 JSON 协议扩展与设备诊断报告。",
+            "",
+            "### 下载说明",
+            "- ``VoltTray-v$v-win-x64.zip``：便携完整包（含 ``VoltTray.exe``、``README.md``、``LICENSE`` 与自定义 USB 协议模板）",
+            "- ``VoltTray.exe``：单文件免安装版，下载后双击即可运行",
+            "- ``SHA256SUMS.txt``：发布文件 SHA-256 校验值",
+            "",
+            "### SHA-256 校验",
+            '```text',
+            $sha,
+            '```'
+          )
+          [System.IO.File]::WriteAllText("dist\release\release_notes.md", ($lines -join "`n"), [System.Text.UTF8Encoding]::new($false))
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $v = "${{ steps.ver.outputs.version }}"
+          gh release create $tag `
+            --target "${{ github.sha }}" `
+            --title "VoltTray $tag" `
+            --notes-file "dist\release\release_notes.md" `
+            "dist\release\VoltTray-v$v-win-x64.zip" `
+            "dist\release\VoltTray.exe" `
+            "dist\release\SHA256SUMS.txt"
